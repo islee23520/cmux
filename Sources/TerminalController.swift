@@ -5194,6 +5194,12 @@ class TerminalController {
         return tabManager.tabs.first(where: { $0.id == wsId })
     }
 
+    private func v2IsRealTmuxSurface(_ workspace: Workspace, surfaceId: UUID) -> Bool {
+        guard let rawPaneId = workspace.terminalPanel(for: surfaceId)?.realTmuxPaneId else { return false }
+        let paneId = rawPaneId.trimmingCharacters(in: .whitespacesAndNewlines)
+        return paneId.hasPrefix("%") && paneId.dropFirst().allSatisfy(\.isNumber)
+    }
+
     private func v2SurfaceList(params: [String: Any]) -> V2CallResult {
         guard let tabManager = v2ResolveTabManager(params: params) else {
             return .err(code: "unavailable", message: "TabManager not available", data: nil)
@@ -5459,13 +5465,14 @@ class TerminalController {
                 return
             }
 
-            if ws.panels.count <= 1 && !ws.isRealTmuxWorkspace {
+            let isRealTmuxSurface = v2IsRealTmuxSurface(ws, surfaceId: surfaceId)
+            if ws.panels.count <= 1 && !isRealTmuxSurface {
                 result = .err(code: "invalid_state", message: "Cannot close the last surface", data: nil)
                 return
             }
 
             // Socket API must be non-interactive: bypass close-confirmation gating.
-            let closed = ws.isRealTmuxWorkspace
+            let closed = isRealTmuxSurface
                 ? tabManager.closeSurface(tabId: ws.id, surfaceId: surfaceId)
                 : ws.closePanel(surfaceId, force: true)
             let resolvedWindowId = v2ResolveWindowId(tabManager: tabManager)
@@ -5497,7 +5504,7 @@ class TerminalController {
                 result = .err(code: "not_found", message: "Workspace not found", data: nil)
                 return
             }
-            if ws.isRealTmuxWorkspace {
+            if v2IsRealTmuxSurface(ws, surfaceId: surfaceId) {
                 if let newId = tabManager.newSplit(tabId: ws.id, surfaceId: surfaceId, direction: direction, focus: true) {
                     let windowId = v2ResolveWindowId(tabManager: tabManager)
                     result = .ok([
@@ -6752,7 +6759,7 @@ class TerminalController {
                 return
             }
 
-            if ws.isRealTmuxWorkspace {
+            if v2IsRealTmuxSurface(ws, surfaceId: focusedPanelId) {
                 guard panelType != .browser else {
                     result = .err(code: "invalid_state", message: "Cannot create native browser panes in a real tmux workspace", data: nil)
                     return
@@ -14966,7 +14973,7 @@ class TerminalController {
                 return
             }
 
-            if tab.isRealTmuxWorkspace {
+            if v2IsRealTmuxSurface(tab, surfaceId: focusedPanelId) {
                 guard panelType != .browser else {
                     result = "ERROR: Cannot create native browser panes in a real tmux workspace"
                     return
@@ -16453,13 +16460,14 @@ class TerminalController {
             }
 
             // Don't close if it's the only surface, unless the surface represents a real tmux session.
-            if tab.panels.count <= 1 && !tab.isRealTmuxWorkspace {
+            let isRealTmuxSurface = v2IsRealTmuxSurface(tab, surfaceId: targetSurfaceId)
+            if tab.panels.count <= 1 && !isRealTmuxSurface {
                 result = "ERROR: Cannot close the last surface"
                 return
             }
 
             // Socket commands must be non-interactive: bypass close-confirmation gating.
-            let closed = tab.isRealTmuxWorkspace
+            let closed = isRealTmuxSurface
                 ? tabManager.closeSurface(tabId: tab.id, surfaceId: targetSurfaceId)
                 : tab.closePanel(targetSurfaceId, force: true)
             result = closed ? "OK" : "ERROR: Failed to close surface"

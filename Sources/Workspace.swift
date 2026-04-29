@@ -7238,7 +7238,7 @@ final class Workspace: Identifiable, ObservableObject {
     @Published var realTmuxSessionId: String?
     @Published var realTmuxSessionName: String?
     var isRealTmuxWorkspace: Bool {
-        realTmuxSessionId != nil || realTmuxSessionName != nil
+        realTmuxSessionId != nil
     }
     @Published private(set) var terminalScrollBarHidden: Bool = false
     @Published var currentDirectory: String
@@ -12470,6 +12470,15 @@ final class Workspace: Identifiable, ObservableObject {
         workingDirectory: String?,
         initialInput: String?
     ) -> TerminalPanel? {
+        guard !isRealTmuxWorkspace else {
+#if DEBUG
+            cmuxDebugLog(
+                "realTmux.sessionDrop.blockCmux workspace=\(id.uuidString.prefix(5)) " +
+                "pane=\(paneId.id.uuidString.prefix(5))"
+            )
+#endif
+            return nil
+        }
         let inheritedConfig = inheritedTerminalConfig(inPane: paneId)
 
         let newPanel = TerminalPanel(

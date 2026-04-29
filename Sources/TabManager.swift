@@ -4520,8 +4520,8 @@ class TabManager: ObservableObject {
     }
 
     func closeWorkspace(_ workspace: Workspace, killRealTmuxSession: Bool = true) {
-        cleanupRealTmuxMapping(for: workspace, killSession: killRealTmuxSession)
         guard tabs.count > 1 else { return }
+        cleanupRealTmuxMapping(for: workspace, killSession: killRealTmuxSession)
         sentryBreadcrumb("workspace.close", data: ["tabCount": tabs.count - 1])
         clearWorkspaceGitProbes(workspaceId: workspace.id)
         clearWorkspacePullRequestTracking(workspaceId: workspace.id)
